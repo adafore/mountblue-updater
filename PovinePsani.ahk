@@ -17,7 +17,7 @@ global g_mode           := "starting"
 UPDATE_VERSION_URL := "https://raw.githubusercontent.com/adafore/mountblue-updater/refs/heads/main/version.txt"
 UPDATE_SCRIPT_URL  := "https://raw.githubusercontent.com/adafore/mountblue-updater/refs/heads/main/PovinePsani.ahk"
 LOCAL_VERSION_FILE := A_AppData . "\MountBlueEnforcer\version.txt"
-THIS_SCRIPT_VERSION := 28   ; ZVYŠ toto číslo při každém uploadu nové verze na GitHub
+THIS_SCRIPT_VERSION := 29   ; ZVYŠ toto číslo při každém uploadu nové verze na GitHub
 UPDATE_TIMEOUT_MS   := 4000
 ; ─────────────────────────────────────────────────────────────
 
@@ -33,7 +33,7 @@ SetDayFiles()
 DEFAULT_DAILY_GOAL := 300
 BROTHER_DAILY_GOAL := 500
 DEFAULT_POSTPONE_COUNT := 3
-BROTHER_POSTPONE_COUNT := 3
+BROTHER_POSTPONE_COUNT := 2
 MIN_TEXT_LEN      := DEFAULT_DAILY_GOAL
 START_HOUR        := 11
 OVERLAY_W         := 520
@@ -43,7 +43,7 @@ WEEKLY_GOAL       := MIN_TEXT_LEN * 8
 
 ; ─── REŽIM ČASOVAČE PRO BRATRA (snadné přepnutí zpět přes false) ──
 BROTHER_TIMER_MODE          := true   ; true = 10 min aktivního psaní pro bratra; false = původní limit znaků
-BROTHER_TIMER_GOAL_SEC      := 600    ; 10 minut aktivního psaní
+BROTHER_TIMER_GOAL_SEC      := 900    ; 10 minut aktivního psaní
 BROTHER_PENALTY_SEC         := 120    ; +2 minuty trest za podvádění
 BROTHER_FUEL_PER_CHAR_SEC   := 0.70   ; aktivní čas na 1 platný úhoz (kalibrováno z logů bratra ~109 zn/min)
 BROTHER_FUEL_MAX_SEC        := 2.50   ; maximální zásoba času bez psaní (pauza po ~2.5 s)
