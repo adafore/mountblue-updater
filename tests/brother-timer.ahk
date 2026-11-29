@@ -9,8 +9,8 @@ global DONE_FILE := DONE_DIR . "\done.txt"
 global BROTHER_TIMER_MODE := true
 global BROTHER_TIMER_GOAL_SEC := 600
 global BROTHER_PENALTY_SEC := 120
-global BROTHER_FUEL_PER_CHAR_SEC := 0.70
-global BROTHER_FUEL_MAX_SEC := 2.50
+global BROTHER_FUEL_PER_CHAR_SEC := 1.05
+global BROTHER_FUEL_MAX_SEC := 3.75
 global BROTHER_PENALTY_COOLDOWN_MS := 12000
 global DEFAULT_DAILY_GOAL := 300, BROTHER_DAILY_GOAL := 500
 global DEFAULT_POSTPONE_COUNT := 3, BROTHER_POSTPONE_COUNT := 3
@@ -66,12 +66,12 @@ spentReal := 600.0 - g_timerRemainingSec
 Assert(g_timerPenaltyCount = 0, "real Czech MountBlue typing triggers zero penalties")
 Assert(spentReal >= elapsed * 0.95 && spentReal <= elapsed * 1.01, "real typing at average speed drains timer 1:1 with elapsed time")
 
-; Stopping typing drains at most maxFuel (2.5s) then pauses
+; Stopping typing drains at most maxFuel (3.75s) then pauses
 beforeIdle := g_timerRemainingSec
 BrotherTimerStep(10.0, true)
-Assert((beforeIdle - g_timerRemainingSec) <= 2.51 && !g_timerActive, "timer pauses after short buffer when typing stops")
+Assert((beforeIdle - g_timerRemainingSec) <= 3.76 && !g_timerActive, "timer pauses after short buffer when typing stops")
 
-; Slow-tapping 1 key every 2.0s only drains ~0.70s per tap, not 2.0s
+; Slow-tapping 1 key every 2.0s only drains ~1.05s per tap, not 2.0s
 BrotherTimerResetRuntime()
 g_timerRemainingSec := 600.0
 g_timerFocusGainTick := 1000
@@ -82,7 +82,7 @@ for ch in StrSplit("kilo kolo osel", "") {
     t += 2000
 }
 slowSpent := 600.0 - g_timerRemainingSec
-Assert(slowSpent < 11.0 && slowSpent > 8.5, "slow tapping 1 key per 2s only credits ~0.70s per key")
+Assert(slowSpent < 16.0 && slowSpent > 13.0, "slow tapping 1 key per 2s only credits ~1.05s per key")
 
 ; 3. Anti-cheat tests (+120s penalty each)
 TestCheat(sample, label) {
