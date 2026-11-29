@@ -164,7 +164,7 @@ UpdateOverlay()
 Assert(lbl_timer_clock.Value = "08:03", "brother UI shows formatted remaining time")
 Assert(InStr(btn_postpone.Text, "Odložit"), "brother UI keeps postpone button")
 Assert(InStr(btn_spotify.Text, "Spotify"), "brother UI keeps Spotify button")
-Assert(InStr(btn_quick_pause.Text, "Zastavit") && InStr(btn_quick_pause.Text, "10 s"), "brother UI keeps 10s quick-pause button")
+Assert(InStr(btn_quick_pause.Text, "Zastavit") && InStr(btn_quick_pause.Text, "15 s"), "brother UI keeps 15s quick-pause button")
 for control in g_overlay {
     txt := ""
     try txt := control.Text

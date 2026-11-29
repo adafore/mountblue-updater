@@ -17,7 +17,7 @@ global g_mode           := "starting"
 UPDATE_VERSION_URL := "https://raw.githubusercontent.com/adafore/mountblue-updater/refs/heads/main/version.txt"
 UPDATE_SCRIPT_URL  := "https://raw.githubusercontent.com/adafore/mountblue-updater/refs/heads/main/PovinePsani.ahk"
 LOCAL_VERSION_FILE := A_AppData . "\MountBlueEnforcer\version.txt"
-THIS_SCRIPT_VERSION := 29   ; ZVYŠ toto číslo při každém uploadu nové verze na GitHub
+THIS_SCRIPT_VERSION := 30   ; ZVYŠ toto číslo při každém uploadu nové verze na GitHub
 UPDATE_TIMEOUT_MS   := 4000
 ; ─────────────────────────────────────────────────────────────
 
@@ -1028,9 +1028,9 @@ DoQuickPause() {
         return
     g_quickPauseAvailable := false
     BrotherTimerPauseNow()
-    msDelay := 10 * 1000  ; 10 sekund
+    msDelay := 15 * 1000  ; 15 sekund
     g_postponedUntil := A_TickCount + msDelay
-    QueuePracticeEvent("quick_pause", "", "10s")
+    QueuePracticeEvent("quick_pause", "", "15s")
     FlushPracticeLogs()
     SetPracticeMode("postponed")
     SetTimer WatchWindow, 0
@@ -1286,7 +1286,7 @@ BuildOverlayUI(w, h) {
     ; ZASTAVIT TO, CO DĚLÁŠ (20 s odemčení PC)
     ; ════════════════════════════════════════════════════
     g_overlay.SetFont("s9 w600 c" . cText, "Segoe UI")
-    btn_quick_pause := g_overlay.Add("Button", "x" . pad . " y" . y . " w" . lw . " h28", "⏸  Zastavit to, co děláš  ( 10 s )")
+    btn_quick_pause := g_overlay.Add("Button", "x" . pad . " y" . y . " w" . lw . " h28", "⏸  Zastavit to, co děláš  ( 15 s )")
     btn_quick_pause.OnEvent("Click", (*) => DoQuickPause())
     y += 36
 
@@ -3579,9 +3579,9 @@ BuildBrotherTimerOverlayUI(w, h) {
     btn_spotify.OnEvent("Click", (*) => ToggleSpotifyWindow())
     y += 44
 
-    ; ── ZASTAVIT TO, CO DĚLÁŠ (10 s) ──
+    ; ── ZASTAVIT TO, CO DĚLÁŠ (15 s) ──
     g_overlay.SetFont("s9 w600 c" . cText, "Segoe UI")
-    btn_quick_pause := g_overlay.Add("Button", "x" . pad . " y" . y . " w" . lw . " h28", "⏸  Zastavit to, co děláš  ( 10 s )")
+    btn_quick_pause := g_overlay.Add("Button", "x" . pad . " y" . y . " w" . lw . " h28", "⏸  Zastavit to, co děláš  ( 15 s )")
     btn_quick_pause.OnEvent("Click", (*) => DoQuickPause())
 }
 

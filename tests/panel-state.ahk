@@ -15,7 +15,7 @@ Assert(sy > py + ph && sw = pw, "green Spotify bar sits below postpone")
 Assert(InStr(btn_spotify.Text, "Spotify"), "Spotify button is labelled")
 btn_quick_pause.GetPos(&qx, &qy, &qw, &qh)
 Assert(qy > sy + sh && qw = sw, "quick pause button sits below Spotify bar")
-Assert(InStr(btn_quick_pause.Text, "Zastavit") && InStr(btn_quick_pause.Text, "10 s"), "quick pause button is labelled with 10s duration")
+Assert(InStr(btn_quick_pause.Text, "Zastavit") && InStr(btn_quick_pause.Text, "15 s"), "quick pause button is labelled with 15s duration")
 foundMediaShortcut := false
 for control in g_overlay {
     if InStr(control.Text, "Ctrl+Alt+Mezerník") || InStr(control.Text, "Pauza videa")
