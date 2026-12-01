@@ -131,6 +131,18 @@ loop 10
     BrotherTimerOnChar("d", 10000 + A_Index * 30)
 Assert(g_timerPenaltyCount = 0 && g_timerRemainingSec = 600.0 && g_timerFuelSec = 0.0, "brief held key right on focus gain gives 0 fuel without unfair penalty")
 
+; Czech typo regression: mistyping "v nouzi" as "v noiuz" ("oiuz" is 4 chars of poiuztrewq) must NOT trigger kb_row penalty
+BrotherTimerResetRuntime()
+g_timerRemainingSec := 600.0
+g_timerPenaltyCount := 0
+g_timerFocusGainTick := 1000
+t := 5000
+loop Parse "solil veku i vzniklo to v noiuz v noiuzi v noiuzo" {
+    t += 300
+    BrotherTimerOnChar(A_LoopField, t)
+}
+Assert(g_timerPenaltyCount = 0 && g_timerRemainingSec = 600.0, "mistyping Czech word 'v nouzi' as 'v noiuz' does not trigger kb_row penalty")
+
 ; Cooldown: second cheat within 12s doesn't stack another +2 min; after 12s it does
 BrotherTimerResetRuntime()
 g_timerRemainingSec := 600.0
@@ -139,10 +151,10 @@ g_timerFocusGainTick := 1000
 loop Parse "qwert"
     BrotherTimerOnChar(A_LoopField, 5000 + A_Index * 100)
 Assert(g_timerPenaltyCount = 1 && g_timerRemainingSec = 720.0, "first cheat adds +2 min")
-loop Parse "asdf"
+loop Parse "asdfg"
     BrotherTimerOnChar(A_LoopField, 9000 + A_Index * 100)
 Assert(g_timerPenaltyCount = 1 && g_timerRemainingSec = 720.0, "cheat within 12s cooldown does not double-penalize")
-loop Parse "yxcv"
+loop Parse "yxcvb"
     BrotherTimerOnChar(A_LoopField, 20000 + A_Index * 100)
 Assert(g_timerPenaltyCount = 2 && g_timerRemainingSec = 840.0, "cheat after 12s cooldown adds another +2 min")
 

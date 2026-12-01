@@ -17,7 +17,7 @@ global g_mode           := "starting"
 UPDATE_VERSION_URL := "https://raw.githubusercontent.com/adafore/mountblue-updater/refs/heads/main/version.txt"
 UPDATE_SCRIPT_URL  := "https://raw.githubusercontent.com/adafore/mountblue-updater/refs/heads/main/PovinePsani.ahk"
 LOCAL_VERSION_FILE := A_AppData . "\MountBlueEnforcer\version.txt"
-THIS_SCRIPT_VERSION := 31   ; ZVYŠ toto číslo při každém uploadu nové verze na GitHub
+THIS_SCRIPT_VERSION := 32   ; ZVYŠ toto číslo při každém uploadu nové verze na GitHub
 UPDATE_TIMEOUT_MS   := 4000
 ; ─────────────────────────────────────────────────────────────
 
@@ -3113,8 +3113,8 @@ BrotherInitTables() {
     ]
     for row in rows {
         len := StrLen(row)
-        loop len - 3
-            g_timerKbRowSet[SubStr(row, A_Index, 4)] := 1
+        loop len - 4
+            g_timerKbRowSet[SubStr(row, A_Index, 5)] := 1
     }
 }
 
@@ -3202,12 +3202,12 @@ BrotherCheckCheat(nowTick) {
 
     bufLen := StrLen(g_timerBuf)
 
-    ; 3. Přejíždění řady klávesnice (4 po sobě jdoucí klávesy: qwer, asdf, yxcv, 1234, ěščř...)
+    ; 3. Přejíždění řady klávesnice (5 po sobě jdoucích kláves: qwert, asdfg, yxcvb, 12345, ěščřž...)
     tail12 := RegExReplace(SubStr(g_timerBuf, Max(1, bufLen - 11)), "[^a-z0-9]")
-    if StrLen(tail12) >= 4 {
-        sub4 := SubStr(tail12, StrLen(tail12) - 3)
-        if g_timerKbRowSet.Has(sub4)
-            return "kb_row(" . sub4 . ")"
+    if StrLen(tail12) >= 5 {
+        sub5 := SubStr(tail12, StrLen(tail12) - 4)
+        if g_timerKbRowSet.Has(sub5)
+            return "kb_row(" . sub5 . ")"
     }
 
     ; 4. Krátký opakující se cyklus (např. abababab, asdasdasda, fjdkfjdkfjdk)
@@ -3467,7 +3467,7 @@ BrotherTimerTick(*) {
 
 CompleteBrotherTimerDay() {
     global DONE_DIR, DONE_FILE, g_dailyDone, g_timerRemainingSec, g_timerPenaltyCount, g_typedText
-    global g_overlay, lbl_status
+    global g_overlay, lbl_status, BROTHER_TIMER_GOAL_SEC
 
     SetTimer BrotherTimerTick, 0
     g_timerRemainingSec := 0
@@ -3483,8 +3483,9 @@ CompleteBrotherTimerDay() {
     if !FileExist(DONE_FILE)
         FileAppend timestamp . "`n" . checkNum . "`n" . "dokonceni=casovac`n" . StrLen(g_typedText) . "`ntresty=" . g_timerPenaltyCount . "`n", DONE_FILE
 
+    goalMin := Round((IsSet(BROTHER_TIMER_GOAL_SEC) ? BROTHER_TIMER_GOAL_SEC : 600) / 60)
     QueuePracticeEvent("timer_done", "", "chars=" . StrLen(g_typedText) . ";penalties=" . g_timerPenaltyCount)
-    QueuePracticeReport("Časovač splněn", "Aktivně napsáno 10 minut.`nPočet trestů (+2 min): " . g_timerPenaltyCount)
+    QueuePracticeReport("Časovač splněn", "Aktivně napsáno " . goalMin . " minut.`nPočet trestů (+2 min): " . g_timerPenaltyCount)
     FlushPracticeLogs()
     UpdateBrotherTimerUI(true)
     if IsObject(g_overlay) && IsSet(lbl_status) && IsObject(lbl_status) {
