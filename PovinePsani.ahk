@@ -17,7 +17,7 @@ global g_mode           := "starting"
 UPDATE_VERSION_URL := "https://raw.githubusercontent.com/adafore/mountblue-updater/refs/heads/main/version.txt"
 UPDATE_SCRIPT_URL  := "https://raw.githubusercontent.com/adafore/mountblue-updater/refs/heads/main/PovinePsani.ahk"
 LOCAL_VERSION_FILE := A_AppData . "\MountBlueEnforcer\version.txt"
-THIS_SCRIPT_VERSION := 32   ; ZVYŠ toto číslo při každém uploadu nové verze na GitHub
+THIS_SCRIPT_VERSION := 33   ; ZVYŠ toto číslo při každém uploadu nové verze na GitHub
 UPDATE_TIMEOUT_MS   := 4000
 ; ─────────────────────────────────────────────────────────────
 
@@ -42,8 +42,8 @@ POSTPONE_MIN      := 30
 WEEKLY_GOAL       := MIN_TEXT_LEN * 8
 
 ; ─── REŽIM ČASOVAČE PRO BRATRA (snadné přepnutí zpět přes false) ──
-BROTHER_TIMER_MODE          := true   ; true = 10 min aktivního psaní pro bratra; false = původní limit znaků
-BROTHER_TIMER_GOAL_SEC      := 900    ; 10 minut aktivního psaní
+BROTHER_TIMER_MODE          := true   ; true = aktivní časovač psaní pro bratra; false = původní limit znaků
+BROTHER_TIMER_GOAL_SEC      := 720    ; 12 minut aktivního psaní
 BROTHER_PENALTY_SEC         := 120    ; +2 minuty trest za podvádění
 BROTHER_FUEL_PER_CHAR_SEC   := 1.05   ; aktivní čas na 1 platný úhoz (+50 % oproti původním 0.70, aby pomalejší psaní nezastavovalo čas)
 BROTHER_FUEL_MAX_SEC        := 3.75   ; maximální zásoba času bez psaní (pauza po ~3.75 s)
@@ -225,6 +225,7 @@ global g_timerRemainingSec       := BROTHER_TIMER_GOAL_SEC
 global g_timerFuelSec            := 0.0
 global g_timerActive             := false
 global g_timerLastTick           := 0
+global g_timerLastCharTick       := 0
 global g_timerLastSaveTick       := 0
 global g_timerFocusGainTick      := 0
 global g_timerWasPracticeActive  := false
@@ -3129,7 +3130,7 @@ BrotherStripCzech(text) {
 }
 
 BrotherTimerResetRuntime() {
-    global g_timerFuelSec, g_timerActive, g_timerLastTick, g_timerFocusGainTick
+    global g_timerFuelSec, g_timerActive, g_timerLastTick, g_timerLastCharTick, g_timerFocusGainTick
     global g_timerWasPracticeActive, g_timerHasPenalty, g_timerLastPenaltyTick
     global g_timerPenaltyBannerUntil, g_timerLastCheatReason
     global g_timerBuf, g_timerConsecChar, g_timerConsecCount, g_timerConsecSpace
@@ -3137,6 +3138,7 @@ BrotherTimerResetRuntime() {
     g_timerFuelSec := 0.0
     g_timerActive := false
     g_timerLastTick := 0
+    g_timerLastCharTick := 0
     g_timerFocusGainTick := 0
     g_timerWasPracticeActive := false
     g_timerHasPenalty := false
@@ -3323,7 +3325,7 @@ BrotherCheckCheat(nowTick) {
             }
             if pairTotal >= 16 {
                 score := pairHits / pairTotal
-                if score < 0.80
+                if score < 0.77
                     return "gibberish_bigrams(" . Format("{:.2f}", score) . ")"
             }
         }
@@ -3333,7 +3335,7 @@ BrotherCheckCheat(nowTick) {
 
 BrotherTimerOnChar(text, nowTick := 0) {
     global g_timerBuf, g_timerConsecChar, g_timerConsecCount, g_timerConsecSpace
-    global g_timerFuelSec, g_timerActive, g_timerRemainingSec
+    global g_timerFuelSec, g_timerActive, g_timerRemainingSec, g_timerLastCharTick
     global g_timerPenaltyCount, g_timerHasPenalty, g_timerLastPenaltyTick
     global g_timerPenaltyBannerUntil, g_timerLastCheatReason, g_timerFocusGainTick
     global BROTHER_FUEL_PER_CHAR_SEC, BROTHER_FUEL_MAX_SEC, BROTHER_PENALTY_SEC, BROTHER_PENALTY_COOLDOWN_MS
@@ -3343,14 +3345,32 @@ BrotherTimerOnChar(text, nowTick := 0) {
     if g_timerFocusGainTick = 0
         g_timerFocusGainTick := nowTick
 
+    ; Po pauze >= 3.5 s (např. restart cvičení v MountBlue) vyčisti anti-cheat buffer,
+    ; aby se neslepily různé pokusy do jednoho slova (např. "vekisolil vekisolil...")
+    if g_timerLastCharTick > 0 && (nowTick - g_timerLastCharTick) >= 3500 {
+        g_timerBuf := ""
+        g_timerConsecChar := ""
+        g_timerConsecCount := 0
+        g_timerConsecSpace := 0
+    }
+
+    ; Nový řádek nepřidává čas, ale oddělí slova v bufferu mezerou
+    if text = "`n" || text = "`r" {
+        if g_timerBuf != "" && SubStr(g_timerBuf, -1) != " "
+            g_timerBuf .= " "
+        return false
+    }
+
     norm := BrotherStripCzech(text)
     if norm = ""
         return false
     c := SubStr(norm, 1, 1)
 
-    ; Ignoruj řídicí znaky (Enter, Tab apod.) — nepřidávají čas
+    ; Ignoruj řídicí znaky (Tab, Esc apod.) — nepřidávají čas
     if !RegExMatch(c, "^[a-z0-9 ,.\-?!:;'\x22()/]$")
         return false
+
+    g_timerLastCharTick := nowTick
 
     if c = " " {
         g_timerConsecSpace++

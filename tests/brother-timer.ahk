@@ -25,7 +25,7 @@ global g_charsAccumulated := 0, g_exerciseNum := 1, g_typedText := "", g_caret :
 global g_inputHook := 0, g_btnUnlockGui := 0, g_btnUnlockBorder := 0
 
 global g_timerRemainingSec := BROTHER_TIMER_GOAL_SEC
-global g_timerFuelSec := 0.0, g_timerActive := false, g_timerLastTick := 0, g_timerLastSaveTick := 0
+global g_timerFuelSec := 0.0, g_timerActive := false, g_timerLastTick := 0, g_timerLastCharTick := 0, g_timerLastSaveTick := 0
 global g_timerFocusGainTick := 0, g_timerWasPracticeActive := false
 global g_timerPenaltyCount := 0, g_timerHasPenalty := false, g_timerLastPenaltyTick := 0
 global g_timerPenaltyBannerUntil := 0, g_timerLastCheatReason := ""
@@ -142,6 +142,33 @@ loop Parse "solil veku i vzniklo to v noiuz v noiuzi v noiuzo" {
     BrotherTimerOnChar(A_LoopField, t)
 }
 Assert(g_timerPenaltyCount = 0 && g_timerRemainingSec = 600.0, "mistyping Czech word 'v nouzi' as 'v noiuz' does not trigger kb_row penalty")
+
+; Exercise restart regression: restarting "solil veki" 5x with ~4.5s pauses must NOT concatenate into repeat_word(vekisolil)
+BrotherTimerResetRuntime()
+g_timerRemainingSec := 600.0
+g_timerPenaltyCount := 0
+g_timerFocusGainTick := 1000
+t := 5000
+loop 5 {
+    loop Parse "solil veki" {
+        t += 400
+        BrotherTimerOnChar(A_LoopField, t)
+    }
+    t += 4500
+}
+Assert(g_timerPenaltyCount = 0 && g_timerRemainingSec = 600.0, "restarting MountBlue exercise 'solil veki' after pauses does not trigger repeat_word penalty")
+
+; Typo-heavy Czech regression from 2026-12-02 log must NOT trigger gibberish_bigrams
+BrotherTimerResetRuntime()
+g_timerRemainingSec := 600.0
+g_timerPenaltyCount := 0
+g_timerFocusGainTick := 1000
+t := 5000
+loop Parse "solil vekiu i vzniklo to v noiuzi lwtos i loni jwekot rozkwl" {
+    t += 400
+    BrotherTimerOnChar(A_LoopField, t)
+}
+Assert(g_timerPenaltyCount = 0 && g_timerRemainingSec = 600.0, "typo-heavy Czech sentence from 2026-12-02 log does not trigger gibberish_bigrams penalty")
 
 ; Cooldown: second cheat within 12s doesn't stack another +2 min; after 12s it does
 BrotherTimerResetRuntime()
