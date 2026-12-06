@@ -24,7 +24,7 @@ global g_postponeCount := 0, g_postponedUntil := 0, g_quickPauseAvailable := tru
 global g_charsAccumulated := 0, g_exerciseNum := 1, g_typedText := "", g_caret := 0, g_anchor := 0
 global g_inputHook := 0, g_btnUnlockGui := 0, g_btnUnlockBorder := 0
 
-global g_timerRemainingSec := BROTHER_TIMER_GOAL_SEC
+global g_timerRemainingSec := BROTHER_TIMER_GOAL_SEC, g_timerFinishPending := false
 global g_timerFuelSec := 0.0, g_timerActive := false, g_timerLastTick := 0, g_timerLastCharTick := 0, g_timerLastSaveTick := 0
 global g_timerFocusGainTick := 0, g_timerWasPracticeActive := false
 global g_timerPenaltyCount := 0, g_timerHasPenalty := false, g_timerLastPenaltyTick := 0
@@ -228,6 +228,34 @@ g_postponedUntil := 0
 
 g_overlay.Destroy()
 try DirDelete(DONE_DIR, true)
+; 6. Unlock kill delay & 00:00 finish-pending grace (no penalties while finishing exercise)
+g_lastErrors := 2
+g_device["role"] := "normal"
+ApplyProfileLimits("normal")
+Assert(GetUnlockKillDelayMs() = 4000, "normal mode waits 4s before killing MountBlue when errors <= 3")
+g_lastErrors := 4
+Assert(GetUnlockKillDelayMs() = 0, "normal mode kills MountBlue immediately (0s) when errors > 3")
+g_device["role"] := "brother"
+ApplyProfileLimits("brother")
+Assert(GetUnlockKillDelayMs() = 2000, "brother timer mode waits 2s before killing MountBlue")
+
+BrotherTimerResetRuntime()
+g_timerRemainingSec := 0.0
+g_timerPenaltyCount := 0
+g_timerFinishPending := true
+loop Parse "qwertzuiop"
+    BrotherTimerOnChar(A_LoopField, 50000 + A_Index * 100)
+Assert(g_timerPenaltyCount = 0 && g_timerRemainingSec = 0.0 && g_timerLastCharTick = 51000, "at 00:00 finishing grace, typing cannot trigger +2 min penalty and updates last char tick")
+g_overlay := Gui("+ToolWindow -Caption -DPIScale", "Brother timer 00:00 grace test")
+BuildOverlayUI(520, 1080)
+g_done := false
+g_timerFinishPending := true
+UpdateBrotherTimerUI(true)
+Assert(lbl_timer_clock.Value = "00:00" && InStr(lbl_timer_state.Value, "Hotovo"), "at 00:00 finishing grace, UI shows 00:00 and Hotovo message")
+g_overlay.Destroy()
+g_overlay := 0
+try DirDelete(DONE_DIR, true)
+
 FileAppend "All brother timer tests passed.`n", "*"
 ExitApp
 

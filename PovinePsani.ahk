@@ -17,7 +17,7 @@ global g_mode           := "starting"
 UPDATE_VERSION_URL := "https://raw.githubusercontent.com/adafore/mountblue-updater/refs/heads/main/version.txt"
 UPDATE_SCRIPT_URL  := "https://raw.githubusercontent.com/adafore/mountblue-updater/refs/heads/main/PovinePsani.ahk"
 LOCAL_VERSION_FILE := A_AppData . "\MountBlueEnforcer\version.txt"
-THIS_SCRIPT_VERSION := 35   ; ZVYŠ toto číslo při každém uploadu nové verze na GitHub
+THIS_SCRIPT_VERSION := 36   ; ZVYŠ toto číslo při každém uploadu nové verze na GitHub
 UPDATE_TIMEOUT_MS   := 4000
 ; ─────────────────────────────────────────────────────────────
 
@@ -222,6 +222,7 @@ global g_startAttemptBusy := false
 
 ; Stav časovače pro bratra
 global g_timerRemainingSec       := BROTHER_TIMER_GOAL_SEC
+global g_timerFinishPending      := false
 global g_timerFuelSec            := 0.0
 global g_timerActive             := false
 global g_timerLastTick           := 0
@@ -611,6 +612,13 @@ $Pause:: {
 #SuspendExempt False
 
 #HotIf
+#HotIf (IsBrotherTimerMode() && g_timerFinishPending && !g_done)
+~LButton::
+~RButton:: {
+    SetTimer CompleteBrotherTimerDay, -1
+}
+#HotIf
+
 #HotIf (IsPracticeInputActive() && g_textReady && !IsBrotherTimerMode())
 ~LButton:: {
     global g_typedText, g_lastResult, g_lastErrors
@@ -1499,6 +1507,13 @@ ShowUnlockButton() {
     g_btnUnlockGui.OnEvent("Close", (*) => 0)
 }
 
+GetUnlockKillDelayMs() {
+    global g_lastErrors
+    if IsBrotherTimerMode()
+        return 2000
+    return (IsSet(g_lastErrors) && g_lastErrors > 3) ? 0 : 4000
+}
+
 DoUnlock() {
     global g_done, g_mode, g_overlay, g_btnUnlockGui, g_btnUnlockBorder
     if g_mode = "closing" || CheckDateChange() || IsWeeklyRequired()
@@ -1519,7 +1534,9 @@ DoUnlock() {
     }
     if IsObject(g_overlay)
         g_overlay.Destroy()
-    Sleep 2000
+    killDelay := GetUnlockKillDelayMs()
+    if killDelay > 0
+        Sleep killDelay
     loop 5 {
         if !ProcessExist("MountBlue.exe")
             break
@@ -3167,9 +3184,10 @@ BrotherStripCzech(text) {
 BrotherTimerResetRuntime() {
     global g_timerFuelSec, g_timerActive, g_timerLastTick, g_timerLastCharTick, g_timerFocusGainTick
     global g_timerWasPracticeActive, g_timerHasPenalty, g_timerLastPenaltyTick
-    global g_timerPenaltyBannerUntil, g_timerLastCheatReason
+    global g_timerPenaltyBannerUntil, g_timerLastCheatReason, g_timerFinishPending
     global g_timerBuf, g_timerConsecChar, g_timerConsecCount, g_timerConsecSpace
     global g_timerUiClockCache, g_timerUiStateCache, g_timerUiPenaltyCache
+    g_timerFinishPending := false
     g_timerFuelSec := 0.0
     g_timerActive := false
     g_timerLastTick := 0
@@ -3370,7 +3388,7 @@ BrotherCheckCheat(nowTick) {
 
 BrotherTimerOnChar(text, nowTick := 0) {
     global g_timerBuf, g_timerConsecChar, g_timerConsecCount, g_timerConsecSpace
-    global g_timerFuelSec, g_timerActive, g_timerRemainingSec, g_timerLastCharTick
+    global g_timerFuelSec, g_timerActive, g_timerRemainingSec, g_timerLastCharTick, g_timerFinishPending
     global g_timerPenaltyCount, g_timerHasPenalty, g_timerLastPenaltyTick
     global g_timerPenaltyBannerUntil, g_timerLastCheatReason, g_timerFocusGainTick
     global BROTHER_FUEL_PER_CHAR_SEC, BROTHER_FUEL_MAX_SEC, BROTHER_PENALTY_SEC, BROTHER_PENALTY_COOLDOWN_MS
@@ -3406,6 +3424,13 @@ BrotherTimerOnChar(text, nowTick := 0) {
         return false
 
     g_timerLastCharTick := nowTick
+
+    ; Po dosažení 00:00 (dopisování cvičení) už nikdy neuděluj 2min trest; jen prodluž pauzový časovač
+    if g_timerFinishPending || g_timerRemainingSec <= 0 {
+        g_timerActive := false
+        g_timerFuelSec := 0.0
+        return true
+    }
 
     if c = " " {
         g_timerConsecSpace++
@@ -3487,8 +3512,9 @@ BrotherTimerStep(dtSec, isActive) {
 
 BrotherTimerTick(*) {
     global g_started, g_done, g_passwordOpen, g_postponedUntil, g_mode
-    global g_timerLastTick, g_timerLastSaveTick, g_timerFocusGainTick, g_timerWasPracticeActive
-    global g_timerActive
+    global g_timerLastTick, g_timerLastCharTick, g_timerLastSaveTick, g_timerFocusGainTick, g_timerWasPracticeActive
+    global g_timerActive, g_timerFinishPending, g_timerFuelSec, g_timerPenaltyBannerUntil
+    global g_overlay, lbl_status
 
     if !IsBrotherTimerMode() || !g_started || g_done || g_passwordOpen || g_postponedUntil != 0 || g_mode != "practice" {
         BrotherTimerPauseNow()
@@ -3499,6 +3525,15 @@ BrotherTimerTick(*) {
         return
 
     now := A_TickCount
+    if g_timerFinishPending {
+        if g_timerLastCharTick = 0
+            g_timerLastCharTick := now
+        UpdateBrotherTimerUI()
+        if (now - g_timerLastCharTick) >= 3500
+            CompleteBrotherTimerDay()
+        return
+    }
+
     isActive := IsPracticeInputActive()
     if isActive && !g_timerWasPracticeActive {
         g_timerFocusGainTick := now
@@ -3515,15 +3550,33 @@ BrotherTimerTick(*) {
         g_timerLastSaveTick := now
         SaveState()
     }
+    if finished {
+        g_timerFinishPending := true
+        g_timerActive := false
+        g_timerFuelSec := 0.0
+        g_timerPenaltyBannerUntil := 0
+        if g_timerLastCharTick = 0
+            g_timerLastCharTick := now
+        SaveState()
+        UpdateBrotherTimerUI(true)
+        if IsObject(g_overlay) && IsSet(lbl_status) && IsObject(lbl_status) {
+            lbl_status.Value := "✔  Hotovo — dopiš cvičení"
+            lbl_status.SetFont("c3DFFA0 w700")
+        }
+        if (now - g_timerLastCharTick) >= 3500
+            CompleteBrotherTimerDay()
+        return
+    }
     UpdateBrotherTimerUI()
-    if finished
-        CompleteBrotherTimerDay()
 }
 
 CompleteBrotherTimerDay() {
-    global DONE_DIR, DONE_FILE, g_dailyDone, g_timerRemainingSec, g_timerPenaltyCount, g_typedText
-    global g_overlay, lbl_status, BROTHER_TIMER_GOAL_SEC
+    global DONE_DIR, DONE_FILE, g_dailyDone, g_done, g_mode, g_timerRemainingSec, g_timerPenaltyCount, g_typedText
+    global g_overlay, lbl_status, BROTHER_TIMER_GOAL_SEC, g_timerFinishPending
 
+    if g_done || g_mode = "closing"
+        return
+    g_timerFinishPending := false
     SetTimer BrotherTimerTick, 0
     g_timerRemainingSec := 0
     g_dailyDone := true
@@ -3643,7 +3696,7 @@ BuildBrotherTimerOverlayUI(w, h) {
 }
 
 UpdateBrotherTimerOverlay(statusOverride := "") {
-    global g_overlay, g_postponeCount, POSTPONE_MAX, POSTPONE_MIN, g_done, g_quickPauseAvailable
+    global g_overlay, g_postponeCount, POSTPONE_MAX, POSTPONE_MIN, g_done, g_quickPauseAvailable, g_timerFinishPending
     global btn_postpone, lbl_postpone, btn_quick_pause, lbl_status
     if !IsObject(g_overlay)
         return
@@ -3671,6 +3724,9 @@ UpdateBrotherTimerOverlay(statusOverride := "") {
     } else if g_done {
         lbl_status.Value := "✔  Hotovo — odemykám PC"
         lbl_status.SetFont("c3DFFA0 w700")
+    } else if g_timerFinishPending {
+        lbl_status.Value := "✔  Hotovo — dopiš cvičení"
+        lbl_status.SetFont("c3DFFA0 w700")
     } else {
         lbl_status.Value := "Čas se odečítá jen při plynulém psaní reálného textu. Náhodné klikání nebo držení klávesy přidá +2 min."
         lbl_status.SetFont("c7A7FA8 w400")
@@ -3680,7 +3736,7 @@ UpdateBrotherTimerOverlay(statusOverride := "") {
 }
 
 UpdateBrotherTimerUI(force := false) {
-    global g_overlay, BROTHER_TIMER_GOAL_SEC, g_timerRemainingSec, g_timerActive, g_done
+    global g_overlay, BROTHER_TIMER_GOAL_SEC, g_timerRemainingSec, g_timerActive, g_done, g_timerFinishPending
     global g_timerPenaltyCount, g_timerPenaltyBannerUntil, g_timerLastCheatReason
     global lbl_timer_clock, lbl_timer_state, lbl_timer_penalty
     global g_timerUiClockCache, g_timerUiStateCache, g_timerUiPenaltyCache
@@ -3696,6 +3752,10 @@ UpdateBrotherTimerUI(force := false) {
     if g_done {
         clockColor := "c3DFFA0"
         stateText := "✔  Splněno!"
+        stateColor := "c3DFFA0"
+    } else if g_timerFinishPending {
+        clockColor := "c3DFFA0"
+        stateText := "✔  Hotovo — dopiš cvičení"
         stateColor := "c3DFFA0"
     } else if inBanner {
         clockColor := "cFF4D6D"
