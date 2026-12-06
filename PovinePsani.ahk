@@ -17,7 +17,7 @@ global g_mode           := "starting"
 UPDATE_VERSION_URL := "https://raw.githubusercontent.com/adafore/mountblue-updater/refs/heads/main/version.txt"
 UPDATE_SCRIPT_URL  := "https://raw.githubusercontent.com/adafore/mountblue-updater/refs/heads/main/PovinePsani.ahk"
 LOCAL_VERSION_FILE := A_AppData . "\MountBlueEnforcer\version.txt"
-THIS_SCRIPT_VERSION := 34   ; ZVYŠ toto číslo při každém uploadu nové verze na GitHub
+THIS_SCRIPT_VERSION := 35   ; ZVYŠ toto číslo při každém uploadu nové verze na GitHub
 UPDATE_TIMEOUT_MS   := 4000
 ; ─────────────────────────────────────────────────────────────
 
@@ -1507,6 +1507,7 @@ DoUnlock() {
     g_done := true
     SetTimer WatchWindow, 0
     SetTimer BrotherTimerTick, 0
+    ClearPostponeCarry()
     LockInput(false)
     if IsObject(g_btnUnlockGui) {
         g_btnUnlockGui.Destroy()
@@ -1518,6 +1519,13 @@ DoUnlock() {
     }
     if IsObject(g_overlay)
         g_overlay.Destroy()
+    Sleep 2000
+    loop 5 {
+        if !ProcessExist("MountBlue.exe")
+            break
+        try ProcessClose("MountBlue.exe")
+        Sleep 100
+    }
     ExitApp
 }
 
@@ -2282,8 +2290,17 @@ SaveWeeklyState() {
     WriteStateFile(g_weekFile, g_weeklyChars . "`n" . g_weeklyDays . "`n" . (g_weeklyDone ? 1 : 0) . "`n" . g_weeklyLastDay)
 }
 
+ClearPostponeCarry() {
+    global DONE_DIR
+    if !IsSet(DONE_DIR) || DONE_DIR = ""
+        return
+    carryFile := DONE_DIR . "\postpone_carry.txt"
+    if FileExist(carryFile)
+        try FileDelete carryFile
+}
+
 SaveState() {
-    global STATE_FILE, DONE_DIR, g_postponeCount, g_charsAccumulated, g_exerciseNum
+    global STATE_FILE, DONE_DIR, DONE_FILE, SESSION_DAY, g_postponeCount, g_charsAccumulated, g_exerciseNum
     global g_timerRemainingSec, g_timerPenaltyCount
     if !IsSet(STATE_FILE) || STATE_FILE = "" || !IsSet(DONE_DIR) || DONE_DIR = ""
         return
@@ -2296,6 +2313,10 @@ SaveState() {
         content .= "`n" . rem . "`n" . pen
     }
     WriteStateFile(STATE_FILE, content)
+    if g_postponeCount > 0 && (!IsSet(DONE_FILE) || DONE_FILE = "" || !FileExist(DONE_FILE)) {
+        dayStr := (IsSet(SESSION_DAY) && SESSION_DAY != "") ? SESSION_DAY : FormatTime(, "yyyy-MM-dd")
+        WriteStateFile(DONE_DIR . "\postpone_carry.txt", dayStr . "`n" . g_postponeCount)
+    }
 }
 
 WriteStateFile(path, contents) {
@@ -2316,7 +2337,7 @@ WriteStateFile(path, contents) {
 }
 
 LoadState() {
-    global STATE_FILE, g_postponeCount, g_charsAccumulated, g_exerciseNum, POSTPONE_MAX
+    global STATE_FILE, DONE_DIR, DONE_FILE, SESSION_DAY, g_postponeCount, g_charsAccumulated, g_exerciseNum, POSTPONE_MAX
     global g_timerRemainingSec, g_timerPenaltyCount, BROTHER_TIMER_GOAL_SEC
     g_postponeCount := 0
     g_charsAccumulated := 0
@@ -2324,8 +2345,21 @@ LoadState() {
     if IsSet(BROTHER_TIMER_GOAL_SEC)
         g_timerRemainingSec := BROTHER_TIMER_GOAL_SEC
     g_timerPenaltyCount := 0
-    if !FileExist(STATE_FILE)
+    if !FileExist(STATE_FILE) {
+        carryFile := (IsSet(DONE_DIR) && DONE_DIR != "") ? DONE_DIR . "\postpone_carry.txt" : ""
+        if carryFile != "" && FileExist(carryFile) && (!IsSet(DONE_FILE) || DONE_FILE = "" || !FileExist(DONE_FILE)) {
+            try {
+                carryLines := StrSplit(FileRead(carryFile), "`n")
+                if carryLines.Length >= 2 {
+                    carryDay := Trim(carryLines[1], " `t`r`n")
+                    carryCount := Integer(Trim(carryLines[2], " `t`r`n"))
+                    if carryDay != "" && !FileExist(DONE_DIR . "\done_" . carryDay . ".txt")
+                        g_postponeCount := Min(POSTPONE_MAX, Max(carryCount, 0))
+                }
+            }
+        }
         return
+    }
     try {
         lines := StrSplit(FileRead(STATE_FILE), "`n")
         if lines.Length >= 3 {
@@ -2359,6 +2393,7 @@ Finish(typedText := "") {
     safeTyped := StrReplace(StrReplace(typedText, "`r", " "), "`n", " ")
     if !FileExist(DONE_FILE)
         FileAppend timestamp . "`n" . checkNum . "`n" . "dokonceni=normalne`n" . g_charsAccumulated . "`n" . safeTyped . "`n", DONE_FILE
+    ClearPostponeCarry()
 
     ; Týdenní dny — přičti jen pokud dnes ještě nebyl přičten
     global g_weeklyLastDay
@@ -3502,6 +3537,7 @@ CompleteBrotherTimerDay() {
     checkNum  := dayNum * rand8
     if !FileExist(DONE_FILE)
         FileAppend timestamp . "`n" . checkNum . "`n" . "dokonceni=casovac`n" . StrLen(g_typedText) . "`ntresty=" . g_timerPenaltyCount . "`n", DONE_FILE
+    ClearPostponeCarry()
 
     goalMin := Round((IsSet(BROTHER_TIMER_GOAL_SEC) ? BROTHER_TIMER_GOAL_SEC : 600) / 60)
     QueuePracticeEvent("timer_done", "", "chars=" . StrLen(g_typedText) . ";penalties=" . g_timerPenaltyCount)
