@@ -4,6 +4,7 @@ global SESSION_DAY := "", STATE_FILE := "", DONE_FILE := ""
 global g_weekFile := DONE_DIR . "\week_state.txt", g_weekStartFile := DONE_DIR . "\week_start.txt"
 global POSTPONE_MAX := 3, POSTPONE_MIN := 30, WEEKLY_GOAL := 2500
 global g_postponeCount := 0, g_postponedUntil := 0, g_charsAccumulated := 0, g_exerciseNum := 1
+global g_sourceText := "", g_textReady := false, g_lastErrors := -1
 global g_weeklyChars := 366, g_weeklyDays := 1, g_weeklyDone := false, g_weeklyLastDay := "20261015"
 global g_overlay := 0, g_done := false
 global reloadCalls := 0, lastInputMode := "", timerChecked := false
@@ -75,6 +76,23 @@ g_postponeCount := 3
 SaveState()
 LoadState()
 Assert(g_postponeCount = 1, "older three-use state remains exhausted under brother's new limit")
+
+; Unfinished exercise text carry-over
+g_sourceText := "nedokonceny text cviceni"
+g_textReady := true
+SaveSourceCarry(g_sourceText)
+g_sourceText := ""
+g_textReady := false
+SetDayFiles("20261021120000")
+LoadState()
+Assert(g_sourceText = "nedokonceny text cviceni" && g_textReady, "unfinished exercise text carries over to next day")
+ClearSourceCarry()
+g_sourceText := ""
+g_textReady := false
+SetDayFiles("20261022120000")
+LoadState()
+Assert(g_sourceText = "" && !g_textReady, "completed exercise text does not carry over to next day")
+
 FileAppend "All daily state tests passed.`n", "*"
 ExitApp
 

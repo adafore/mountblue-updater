@@ -17,7 +17,7 @@ global g_mode           := "starting"
 UPDATE_VERSION_URL := "https://raw.githubusercontent.com/adafore/mountblue-updater/refs/heads/main/version.txt"
 UPDATE_SCRIPT_URL  := "https://raw.githubusercontent.com/adafore/mountblue-updater/refs/heads/main/PovinePsani.ahk"
 LOCAL_VERSION_FILE := A_AppData . "\MountBlueEnforcer\version.txt"
-THIS_SCRIPT_VERSION := 37   ; ZVYŠ toto číslo při každém uploadu nové verze na GitHub
+THIS_SCRIPT_VERSION := 38   ; ZVYŠ toto číslo při každém uploadu nové verze na GitHub
 UPDATE_TIMEOUT_MS   := 4000
 ; ─────────────────────────────────────────────────────────────
 
@@ -356,6 +356,7 @@ ClipboardChanged(DataType) {
     g_lastResult  := ""
     g_lastErrors  := -1
     g_textReady   := true
+    SaveSourceCarry(g_sourceText)
     ResetTypedInput()
 
     UpdateOverlay()
@@ -955,6 +956,7 @@ EvaluateExerciseInput() {
         QueuePracticeEvent("confirm", "", "auto_yes")
         g_sourceText := ""
         g_textReady := false
+        ClearSourceCarry()
         g_filterMode := ""
         g_filterLetter := ""
         g_filterRepeat := 1
@@ -1527,6 +1529,7 @@ GetUnlockKillDelayMs() {
 
 DoUnlock() {
     global g_done, g_mode, g_overlay, g_btnUnlockGui, g_btnUnlockBorder
+    global g_sourceText, g_lastErrors
     if g_mode = "closing" || CheckDateChange() || IsWeeklyRequired()
         return
     SetPracticeMode("closing")
@@ -1534,6 +1537,12 @@ DoUnlock() {
     SetTimer WatchWindow, 0
     SetTimer BrotherTimerTick, 0
     ClearPostponeCarry()
+    if !IsBrotherTimerMode() {
+        if g_sourceText = "" || (IsSet(g_lastErrors) && g_lastErrors >= 0 && g_lastErrors <= 3)
+            ClearSourceCarry()
+        else
+            SaveSourceCarry(g_sourceText)
+    }
     LockInput(false)
     if IsObject(g_btnUnlockGui) {
         g_btnUnlockGui.Destroy()
@@ -1583,6 +1592,7 @@ ConfirmYes() {
     ResetTypedInput()
     g_sourceText := ""
     g_textReady := false
+    ClearSourceCarry()
     g_filterMode := ""
     g_filterLetter := ""
     g_filterRepeat := 1
@@ -2322,6 +2332,24 @@ ClearPostponeCarry() {
         try FileDelete carryFile
 }
 
+SaveSourceCarry(text) {
+    global DONE_DIR
+    if !IsSet(DONE_DIR) || DONE_DIR = "" || text = ""
+        return
+    if !DirExist(DONE_DIR)
+        DirCreate DONE_DIR
+    WriteStateFile(DONE_DIR . "\source_carry.txt", text)
+}
+
+ClearSourceCarry() {
+    global DONE_DIR
+    if !IsSet(DONE_DIR) || DONE_DIR = ""
+        return
+    carryFile := DONE_DIR . "\source_carry.txt"
+    if FileExist(carryFile)
+        try FileDelete carryFile
+}
+
 SaveState() {
     global STATE_FILE, DONE_DIR, DONE_FILE, SESSION_DAY, g_postponeCount, g_charsAccumulated, g_exerciseNum
     global g_timerRemainingSec, g_timerPenaltyCount
@@ -2362,12 +2390,25 @@ WriteStateFile(path, contents) {
 LoadState() {
     global STATE_FILE, DONE_DIR, DONE_FILE, SESSION_DAY, g_postponeCount, g_charsAccumulated, g_exerciseNum, POSTPONE_MAX
     global g_timerRemainingSec, g_timerPenaltyCount, BROTHER_TIMER_GOAL_SEC
+    global g_sourceText, g_textReady
     g_postponeCount := 0
     g_charsAccumulated := 0
     g_exerciseNum := 1
     if IsSet(BROTHER_TIMER_GOAL_SEC)
         g_timerRemainingSec := BROTHER_TIMER_GOAL_SEC
     g_timerPenaltyCount := 0
+    if !IsBrotherTimerMode() && (!IsSet(DONE_FILE) || DONE_FILE = "" || !FileExist(DONE_FILE)) {
+        sourceCarryFile := (IsSet(DONE_DIR) && DONE_DIR != "") ? DONE_DIR . "\source_carry.txt" : ""
+        if sourceCarryFile != "" && FileExist(sourceCarryFile) && (!IsSet(g_sourceText) || g_sourceText = "") {
+            try {
+                savedSource := Trim(FileRead(sourceCarryFile, "UTF-8"), " `t`r`n")
+                if savedSource != "" {
+                    g_sourceText := savedSource
+                    g_textReady := true
+                }
+            }
+        }
+    }
     if !FileExist(STATE_FILE) {
         carryFile := (IsSet(DONE_DIR) && DONE_DIR != "") ? DONE_DIR . "\postpone_carry.txt" : ""
         if carryFile != "" && FileExist(carryFile) && (!IsSet(DONE_FILE) || DONE_FILE = "" || !FileExist(DONE_FILE)) {
@@ -2402,6 +2443,17 @@ LoadState() {
 Finish(typedText := "") {
     global g_overlay, DONE_DIR, DONE_FILE, g_typedText, g_charsAccumulated, lbl_status
     global g_weeklyChars, g_weeklyDays, g_weeklyDone, WEEKLY_GOAL
+    global g_sourceText, g_textReady, g_lastErrors
+
+    if !IsBrotherTimerMode() {
+        if IsSet(g_lastErrors) && g_lastErrors >= 0 && g_lastErrors <= 3 {
+            g_sourceText := ""
+            g_textReady := false
+            ClearSourceCarry()
+        } else if g_sourceText != "" {
+            SaveSourceCarry(g_sourceText)
+        }
+    }
 
     SaveState()
 
