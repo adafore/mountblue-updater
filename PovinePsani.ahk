@@ -43,7 +43,7 @@ WEEKLY_GOAL       := MIN_TEXT_LEN * 8
 
 ; ─── REŽIM ČASOVAČE PRO BRATRA (snadné přepnutí zpět přes false) ──
 BROTHER_TIMER_MODE          := true   ; true = aktivní časovač psaní pro bratra; false = původní limit znaků
-BROTHER_TIMER_GOAL_SEC      := 720    ; 12 minut aktivního psaní
+BROTHER_TIMER_GOAL_SEC      := 600    ; 10 minut aktivního psaní
 BROTHER_PENALTY_SEC         := 120    ; +2 minuty trest za podvádění
 BROTHER_FUEL_PER_CHAR_SEC   := 1.05   ; aktivní čas na 1 platný úhoz (+50 % oproti původním 0.70, aby pomalejší psaní nezastavovalo čas)
 BROTHER_FUEL_MAX_SEC        := 3.75   ; maximální zásoba času bez psaní (pauza po ~3.75 s)
