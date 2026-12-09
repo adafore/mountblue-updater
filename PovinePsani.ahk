@@ -17,7 +17,7 @@ global g_mode           := "starting"
 UPDATE_VERSION_URL := "https://raw.githubusercontent.com/adafore/mountblue-updater/refs/heads/main/version.txt"
 UPDATE_SCRIPT_URL  := "https://raw.githubusercontent.com/adafore/mountblue-updater/refs/heads/main/PovinePsani.ahk"
 LOCAL_VERSION_FILE := A_AppData . "\MountBlueEnforcer\version.txt"
-THIS_SCRIPT_VERSION := 36   ; ZVYŠ toto číslo při každém uploadu nové verze na GitHub
+THIS_SCRIPT_VERSION := 37   ; ZVYŠ toto číslo při každém uploadu nové verze na GitHub
 UPDATE_TIMEOUT_MS   := 4000
 ; ─────────────────────────────────────────────────────────────
 
@@ -43,7 +43,7 @@ WEEKLY_GOAL       := MIN_TEXT_LEN * 8
 
 ; ─── REŽIM ČASOVAČE PRO BRATRA (snadné přepnutí zpět přes false) ──
 BROTHER_TIMER_MODE          := true   ; true = aktivní časovač psaní pro bratra; false = původní limit znaků
-BROTHER_TIMER_GOAL_SEC      := 600    ; 10 minut aktivního psaní
+BROTHER_TIMER_GOAL_SEC      := 720    ; 12 minut aktivního psaní
 BROTHER_PENALTY_SEC         := 120    ; +2 minuty trest za podvádění
 BROTHER_FUEL_PER_CHAR_SEC   := 1.05   ; aktivní čas na 1 platný úhoz (+50 % oproti původním 0.70, aby pomalejší psaní nezastavovalo čas)
 BROTHER_FUEL_MAX_SEC        := 3.75   ; maximální zásoba času bez psaní (pauza po ~3.75 s)
@@ -1005,6 +1005,8 @@ DoPostpone() {
     ; Skryj overlay
     if IsObject(g_overlay)
         g_overlay.Hide()
+    ; Okamžitě ukonči MountBlue
+    KillMountBlueNow()
     ; Za 30 min znovu zobraz
     SetTimer ShowOverlayAgain, -msDelay
     SaveState()
@@ -1507,6 +1509,15 @@ ShowUnlockButton() {
     g_btnUnlockGui.OnEvent("Close", (*) => 0)
 }
 
+KillMountBlueNow() {
+    loop 5 {
+        if !ProcessExist("MountBlue.exe")
+            break
+        try ProcessClose("MountBlue.exe")
+        Sleep 100
+    }
+}
+
 GetUnlockKillDelayMs() {
     global g_lastErrors
     if IsBrotherTimerMode()
@@ -1537,12 +1548,7 @@ DoUnlock() {
     killDelay := GetUnlockKillDelayMs()
     if killDelay > 0
         Sleep killDelay
-    loop 5 {
-        if !ProcessExist("MountBlue.exe")
-            break
-        try ProcessClose("MountBlue.exe")
-        Sleep 100
-    }
+    KillMountBlueNow()
     ExitApp
 }
 
